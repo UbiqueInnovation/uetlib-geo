@@ -22,7 +22,7 @@ class Tav2Test {
         assertEquals(3857, tav.srid)
         assertEquals(1, tav.minZoom)
         assertEquals(2, tav.maxZoom)
-        assertFalse(tav.isV1Compatible)
+        assertTrue(TavEncoder.isV1Compatible(tav))
         assertFalse(tav.query(0, 0, 0))
         assertTrue(tav.query(1, 0, 0))
         assertTrue(tav.query(2, 1, 1))
@@ -38,9 +38,9 @@ class Tav2Test {
         val decoded = TavDecoder.decode(TavEncoder.encode(tav, 2))
         assertEquals(tav.root, decoded.root)
         assertEquals(-1, decoded.srid)
-        assertFalse(decoded.isV1Compatible)
-        assertTrue(Tav(null, 3857).isV1Compatible)
-        assertTrue(Tav(LeafNode(0), 3857).isV1Compatible)
+        assertFalse(TavEncoder.isV1Compatible(decoded))
+        assertTrue(TavEncoder.isV1Compatible(Tav(null, 3857)))
+        assertTrue(TavEncoder.isV1Compatible(Tav(LeafNode(0), 3857)))
         assertEquals(null, TavDecoder.decode(TavEncoder.encode(Tav(null, 3857), 2)).root)
         assertFailsWith<IllegalArgumentException> { TavEncoder.encode(tav, 1) }
         assertFailsWith<IllegalArgumentException> { TavEncoder.encode(tav, 3) }

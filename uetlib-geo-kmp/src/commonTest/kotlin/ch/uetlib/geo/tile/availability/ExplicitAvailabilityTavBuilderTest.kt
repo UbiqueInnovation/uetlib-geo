@@ -5,12 +5,12 @@ import ch.uetlib.geo.tile.availability.io.TavDecoder
 import ch.uetlib.geo.tile.availability.io.TavEncoder
 import ch.uetlib.geo.tile.availability.node.LeafNode
 import ch.uetlib.geo.tile.availability.utils.Tav1Compatibility
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import kotlin.random.Random
 
 class ExplicitAvailabilityTavBuilderTest {
     @Test
@@ -27,7 +27,7 @@ class ExplicitAvailabilityTavBuilderTest {
         assertTrue(tav.query(2, 1, 2))
         assertTrue(tav.query(3, 2, 4))
         assertFalse(tav.query(3, 3, 4))
-        val decoded = TavDecoder.decode(TavEncoder.encode(Tav1Compatibility.convert(tav)))
+        val decoded = TavDecoder.decode(TavEncoder.encode(Tav1Compatibility.convert(tav), 1))
         assertTrue(decoded.query(3, 2, 4))
         assertFalse(decoded.query(3, 3, 4))
     }
@@ -86,7 +86,7 @@ class ExplicitAvailabilityTavBuilderTest {
         assertTrue(tav.query(1, 1, 1))
         assertFalse(tav.query(2, 0, 0))
         assertEquals(1, tav.maxZoom)
-        assertEquals(13, TavEncoder.encode(tav).size)
+        assertEquals(13, TavEncoder.encode(tav, 1).size)
     }
 
     @Test

@@ -28,7 +28,7 @@ class TavDecoderTest {
         assertFalse(tav.query(5, 0, 0))
         assertFalse(tav.query(1, 0, 1))
         assertFalse(tav.query(2, 0, 2))
-        assertContentEquals(vector, TavEncoder.encode(tav))
+        assertContentEquals(vector, TavEncoder.encode(tav, 1))
     }
 
     @Test
@@ -55,7 +55,7 @@ class TavDecoderTest {
 
     @Test
     fun preservesSignedCrsAndIgnoresPaddingBits() {
-        val encoded = TavEncoder.encode(Tav(root = LeafNode(0), srid = -1))
+        val encoded = TavEncoder.encode(Tav(root = LeafNode(0), srid = -1), 1)
         encoded[encoded.lastIndex] = (encoded.last().toInt() or 1).toByte()
         val decoded = TavDecoder.decode(encoded)
         assertEquals(-1, decoded.srid)
@@ -64,7 +64,7 @@ class TavDecoderTest {
 
     @Test
     fun acceptsAdvisoryHeaderMaximumAboveTreeDepth() {
-        val encoded = TavEncoder.encode(Tav(root = LeafNode(2), srid = 3857))
+        val encoded = TavEncoder.encode(Tav(root = LeafNode(2), srid = 3857), 1)
         encoded[4] = 4
         encoded[5] = 5
         val decoded = TavDecoder.decode(encoded)
