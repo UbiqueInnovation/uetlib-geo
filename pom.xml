@@ -44,6 +44,7 @@
     </properties>
 
     <modules>
+        <module>uetlib-geo-kmp</module>
         <module>uetlib-geo</module>
         <module>uetlib-geo-db</module>
         <module>uetlib-geo-job</module>

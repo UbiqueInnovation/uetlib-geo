@@ -11,6 +11,7 @@ import org.locationtech.jts.geom.Coordinate;
 
 import java.util.Collection;
 import java.util.Set;
+import java.util.function.Predicate;
 
 public final class CoordinateSystems {
 
@@ -85,18 +86,24 @@ public final class CoordinateSystems {
     private static final Collection<CoordinateSystem<?>> ALL =
             Set.of(LV95, LV03, WGS84, WEB_MERCATOR, UTM32);
 
-    @SuppressWarnings("java:S1452") // No way of knowing the generic type here
+    @SuppressWarnings("java:S1452")
     public static CoordinateSystem<?> forCrs(final CoordinateReferenceSystem crs) {
-        return ALL.stream()
-                .filter(coordinateSystem -> coordinateSystem.crs().equals(crs))
-                .findFirst()
-                .orElseThrow();
+        return forPredicate(cs -> cs.crs().equals(crs));
     }
 
     public static <C extends ch.uetlib.geo.coordinate.models.Coordinate>
             CoordinateSystem<C> forClass(final Class<C> cls) {
         //noinspection unchecked
-        return (CoordinateSystem<C>)
-                ALL.stream().filter(c -> c.coordinateClass().equals(cls)).findFirst().orElseThrow();
+        return (CoordinateSystem<C>) forPredicate(c -> c.coordinateClass().equals(cls));
+    }
+
+    @SuppressWarnings("java:S1452")
+    public static CoordinateSystem<?> forSrid(final int srid) {
+        return forPredicate(cs -> srid == cs.srid());
+    }
+
+    @SuppressWarnings("java:S1452") // No way of knowing the generic type here
+    public static CoordinateSystem<?> forPredicate(final Predicate<CoordinateSystem<?>> predicate) {
+        return ALL.stream().filter(predicate).findFirst().orElseThrow();
     }
 }

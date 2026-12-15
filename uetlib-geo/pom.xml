@@ -24,6 +24,11 @@
     <dependencies>
         <dependency>
             <groupId>ch.uetlib</groupId>
+            <artifactId>uetlib-geo-kmp-jvm</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>ch.uetlib</groupId>
             <artifactId>uetlib-core</artifactId>
         </dependency>
 
