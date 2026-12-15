@@ -1,7 +1,7 @@
 package ch.uetlib.geo.tile.availability
 
-import ch.uetlib.geo.tile.availability.io.TavEncoder
-import ch.uetlib.geo.tile.availability.io.TavDecoder
+import ch.uetlib.geo.tile.availability.io.Tav1Encoder
+import ch.uetlib.geo.tile.availability.io.Tav1Decoder
 import ch.uetlib.geo.tile.availability.node.LeafNode
 import ch.uetlib.geo.tile.availability.node.InternalNode
 import ch.uetlib.geo.tile.availability.utils.Tav1Compatibility
@@ -29,7 +29,7 @@ class TavEncoderTest {
     assertTrue(converted.query(3, 0, 0))
     assertEquals(1, warnings.size)
     assertTrue(warnings.single().contains("1/0/0"))
-    assertTrue(TavDecoder.decode(TavEncoder.encode(converted)).query(1, 0, 0))
+    assertTrue(Tav1Decoder.decode(Tav1Encoder.encode(converted)).query(1, 0, 0))
   }
 
   @Test
@@ -57,7 +57,7 @@ class TavEncoderTest {
     assertEquals(1, warnings.size)
     assertTrue(warnings.single().contains("2 non-present tiles"))
     assertTrue(warnings.single().contains("1/1/0"))
-    val decoded = TavDecoder.decode(TavEncoder.encode(compatible))
+    val decoded = Tav1Decoder.decode(Tav1Encoder.encode(compatible))
     assertFalse(decoded.query(0, 0, 0))
     assertTrue(decoded.query(2, 2, 0))
     assertSame(compatible, Tav1Compatibility.convert(compatible) { error("Unexpected warning") })
@@ -71,10 +71,10 @@ class TavEncoderTest {
     val tav = builder.build()
     assertFalse(tav.query(1, 0, 0))
     val warnings = mutableListOf<String>()
-    assertFailsWith<IllegalArgumentException> { TavEncoder.encode(tav) }
+    assertFailsWith<IllegalArgumentException> { Tav1Encoder.encode(tav) }
     val compatible = Tav1Compatibility.convert(tav, warnings::add)
     assertFalse(tav.query(1, 0, 0))
-    val decoded = TavDecoder.decode(TavEncoder.encode(compatible))
+    val decoded = Tav1Decoder.decode(Tav1Encoder.encode(compatible))
     assertEquals(1, warnings.size)
     assertTrue(warnings.single().contains("1/0/0"))
     assertTrue(decoded.query(1, 0, 0))
@@ -84,17 +84,17 @@ class TavEncoderTest {
     val tav = Tav(InternalNode(LeafNode(2), LeafNode(5), null, LeafNode(2)), srid = 3857)
     assertContentEquals(
         byteArrayOf(0x54, 0x41, 0x56, 0x31, 0, 5, 0, 0, 0x11, 0x0f, 0, 0, 0x91.toByte(), 0x25, 0x11, 0),
-        TavEncoder.encode(tav),
+        Tav1Encoder.encode(tav),
     )
   }
 
   @Test
   fun rejectsInvalidHeadersAndTrees() {
-    assertFailsWith<IllegalArgumentException> { TavEncoder.encode(Tav(null, srid = 0)) }
-    assertFailsWith<IllegalArgumentException> { TavEncoder.encode(Tav(LeafNode(32), srid = 3857)) }
-    assertFailsWith<IllegalArgumentException> { TavEncoder.encode(Tav(LeafNode(256), srid = 3857)) }
+    assertFailsWith<IllegalArgumentException> { Tav1Encoder.encode(Tav(null, srid = 0)) }
+    assertFailsWith<IllegalArgumentException> { Tav1Encoder.encode(Tav(LeafNode(32), srid = 3857)) }
+    assertFailsWith<IllegalArgumentException> { Tav1Encoder.encode(Tav(LeafNode(256), srid = 3857)) }
     val badChild = Tav(InternalNode(LeafNode(0), null, null, null), srid = 3857)
-    assertFailsWith<IllegalArgumentException> { TavEncoder.encode(badChild) }
+    assertFailsWith<IllegalArgumentException> { Tav1Encoder.encode(badChild) }
   }
 
   @Test
@@ -102,7 +102,7 @@ class TavEncoderTest {
     val builder = ch.uetlib.geo.tile.availability.builder.ExplicitAvailabilityTavBuilder(3857)
     builder.add(8, 0, 0)
     builder.add(10, 0, 0)
-    val encoded = TavEncoder.encode(Tav1Compatibility.convert(builder.build()))
+    val encoded = Tav1Encoder.encode(Tav1Compatibility.convert(builder.build()))
     assertContentEquals(byteArrayOf(8, 10), encoded.copyOfRange(4, 6))
   }
 
@@ -111,9 +111,9 @@ class TavEncoderTest {
     val tav = Tav(null, srid = 3857)
     assertContentEquals(
         byteArrayOf(0x54, 0x41, 0x56, 0x31, 0, 0, 0, 0, 0x11, 0x0f, 0, 0, 0),
-        TavEncoder.encode(tav),
+        Tav1Encoder.encode(tav),
     )
-    val decoded = TavDecoder.decode(TavEncoder.encode(tav))
+    val decoded = Tav1Decoder.decode(Tav1Encoder.encode(tav))
     assertNull(decoded.root)
     assertFalse(decoded.query(0, 0, 0))
   }

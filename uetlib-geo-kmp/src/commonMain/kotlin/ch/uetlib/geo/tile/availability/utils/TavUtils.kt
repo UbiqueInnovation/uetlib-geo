@@ -6,22 +6,36 @@ import ch.uetlib.geo.tile.availability.node.TavNode
 
 internal object TavUtils {
     fun shallowestPresentLevel(node: TavNode?, level: Int = 0): Int? {
-        return when (node) {
-            null -> null
-            is LeafNode -> level
-            is InternalNode -> {
-                if (node.present) {
-                    return level
+        if (node == null) {
+            return null
+        }
+        val stack = ArrayDeque<Pair<TavNode, Int>>()
+        stack.addLast(node to level)
+        var minimum: Int? = null
+        while (stack.isNotEmpty()) {
+            val (current, depth) = stack.removeLast()
+            if (minimum != null && depth >= minimum) {
+                continue
+            }
+            when (current) {
+                is LeafNode -> minimum = depth
+                is InternalNode -> {
+                    if (current.present) {
+                        minimum = depth
+                        continue
+                    }
+                    val childDepth = depth + 1
+                    if (minimum != null && childDepth >= minimum) {
+                        continue
+                    }
+                    current.bottomRight?.let { stack.addLast(it to childDepth) }
+                    current.bottomLeft?.let { stack.addLast(it to childDepth) }
+                    current.topRight?.let { stack.addLast(it to childDepth) }
+                    current.topLeft?.let { stack.addLast(it to childDepth) }
                 }
-                listOfNotNull(
-                        shallowestPresentLevel(node.topLeft, level + 1),
-                        shallowestPresentLevel(node.topRight, level + 1),
-                        shallowestPresentLevel(node.bottomLeft, level + 1),
-                        shallowestPresentLevel(node.bottomRight, level + 1),
-                    )
-                    .minOrNull()
             }
         }
+        return minimum
     }
 
     /** Returns the deepest level claimed by the tree, or zero for an empty tree. */

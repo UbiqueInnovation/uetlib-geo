@@ -70,10 +70,10 @@ class AvailabilityTest {
 
         Tav(root, srid = 3857)
 
-        assertSame(absent, root.topLeft())
-        assertSame(constant, root.topRight())
-        assertSame(constant, root.bottomLeft())
-        assertSame(absent, root.bottomRight())
+        assertSame(absent, root.topLeft)
+        assertSame(constant, root.topRight)
+        assertSame(constant, root.bottomLeft)
+        assertSame(absent, root.bottomRight)
         assertEquals(12, constant.maxZoom())
         assertEquals(LeafNode(12), constant)
         assertEquals(InternalNode(absent, constant, constant, absent), root)

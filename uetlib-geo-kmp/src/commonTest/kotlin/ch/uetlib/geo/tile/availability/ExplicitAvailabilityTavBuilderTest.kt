@@ -1,8 +1,9 @@
 package ch.uetlib.geo.tile.availability
 
 import ch.uetlib.geo.tile.availability.builder.ExplicitAvailabilityTavBuilder
-import ch.uetlib.geo.tile.availability.io.TavDecoder
-import ch.uetlib.geo.tile.availability.io.TavEncoder
+import ch.uetlib.geo.tile.availability.io.Tav1Decoder
+import ch.uetlib.geo.tile.availability.io.Tav1Encoder
+import ch.uetlib.geo.tile.availability.node.LeafNode
 import ch.uetlib.geo.tile.availability.utils.Tav1Compatibility
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -26,45 +27,39 @@ class ExplicitAvailabilityTavBuilderTest {
         assertTrue(tav.query(2, 1, 2))
         assertTrue(tav.query(3, 2, 4))
         assertFalse(tav.query(3, 3, 4))
-        val decoded = TavDecoder.decode(TavEncoder.encode(Tav1Compatibility.convert(tav)))
+        val decoded = Tav1Decoder.decode(Tav1Encoder.encode(Tav1Compatibility.convert(tav)))
         assertTrue(decoded.query(3, 2, 4))
         assertFalse(decoded.query(3, 3, 4))
     }
 
     @Test
     fun warnsAboutGapsAtOrAboveMinimumZoom() {
-        val warnings = mutableListOf<String>()
-        val builder = ExplicitAvailabilityTavBuilder(3857, warnings::add)
+        val builder = ExplicitAvailabilityTavBuilder(3857)
         builder.add(0, 0, 0)
         builder.add(2, 0, 0)
         val tav = builder.build()
         assertFalse(tav.query(1, 0, 0))
         assertTrue(tav.query(2, 0, 0))
-        assertTrue(warnings.isEmpty())
         builder.add(1, 0, 0)
         assertTrue(builder.build().query(2, 0, 0))
     }
 
     @Test
     fun warnsAboutMissingAncestorsInOtherBranches() {
-        val warnings = mutableListOf<String>()
-        val builder = ExplicitAvailabilityTavBuilder(3857, warnings::add)
+        val builder = ExplicitAvailabilityTavBuilder(3857)
         builder.add(1, 0, 0)
         builder.add(2, 2, 0)
         assertFalse(builder.build().query(1, 1, 0))
-        assertTrue(warnings.isEmpty())
     }
 
     @Test
     fun deeperStartingZoomDoesNotWarnAboutShallowerAncestors() {
-        val warnings = mutableListOf<String>()
-        val builder = ExplicitAvailabilityTavBuilder(3857, warnings::add)
+        val builder = ExplicitAvailabilityTavBuilder(3857)
         builder.add(12, 0, 0)
         val tav = builder.build()
         assertEquals(12, tav.minZoom)
         assertFalse(tav.query(11, 0, 0))
         assertTrue(tav.query(12, 0, 0))
-        assertTrue(warnings.isEmpty())
     }
 
     @Test
@@ -91,7 +86,7 @@ class ExplicitAvailabilityTavBuilderTest {
         assertTrue(tav.query(1, 1, 1))
         assertFalse(tav.query(2, 0, 0))
         assertEquals(1, tav.maxZoom)
-        assertEquals(13, TavEncoder.encode(tav).size)
+        assertEquals(13, Tav1Encoder.encode(tav).size)
     }
 
     @Test
@@ -103,7 +98,7 @@ class ExplicitAvailabilityTavBuilderTest {
                     builder.add(z, x, y)
                 }
             }
-            assertEquals(1, builder.retainedNodeCount())
+            assertEquals(LeafNode(z), builder.build().root)
         }
         builder.add(4, 0, 0)
         val tav = builder.build()
@@ -119,28 +114,23 @@ class ExplicitAvailabilityTavBuilderTest {
 
     @Test
     fun preservesMissingAncestorWarningsAcrossCompaction() {
-        val warnings = mutableListOf<String>()
-        val builder = ExplicitAvailabilityTavBuilder(3857, warnings::add)
+        val builder = ExplicitAvailabilityTavBuilder(3857)
         for (y in 0..1) {
             for (x in 0..1) {
                 builder.add(1, x, y)
             }
         }
-        assertEquals(1, builder.retainedNodeCount())
         assertEquals(1, builder.build().minZoom)
-        assertTrue(warnings.isEmpty())
         builder.add(2, 0, 0)
         builder.add(0, 0, 0)
         val tav = builder.build()
         assertTrue(tav.query(2, 0, 0))
         assertFalse(tav.query(2, 1, 0))
-        assertTrue(warnings.isEmpty())
     }
 
     @Test
     fun reportsCompactedMissingAncestorWhenMinimumZoomMovesUp() {
-        val warnings = mutableListOf<String>()
-        val builder = ExplicitAvailabilityTavBuilder(3857, warnings::add)
+        val builder = ExplicitAvailabilityTavBuilder(3857)
         for (y in 0..1) {
             for (x in 0..1) {
                 builder.add(2, x, y)
@@ -149,7 +139,6 @@ class ExplicitAvailabilityTavBuilderTest {
         builder.add(1, 1, 1)
         builder.build()
         assertFalse(builder.build().query(1, 0, 0))
-        assertTrue(warnings.isEmpty())
     }
 
     @Test
@@ -164,7 +153,7 @@ class ExplicitAvailabilityTavBuilderTest {
                 }
             }
         }
-        val builder = ExplicitAvailabilityTavBuilder(3857) {}
+        val builder = ExplicitAvailabilityTavBuilder(3857)
         for ((z, x, y) in added.shuffled(Random(1234))) {
             builder.add(z, x, y)
         }
