@@ -6,27 +6,45 @@ import ch.uetlib.geo.tile.availability.node.LeafNode
 import ch.uetlib.geo.tile.availability.node.TavNode
 import ch.uetlib.geo.tile.availability.utils.TavValidator
 
-/** Encodes an availability tree as TAV1 bytes. */
-object Tav1Encoder {
+/** Encodes an availability tree as TAV1 or TAV2 bytes. */
+object TavEncoder {
+
+    @JvmStatic fun isV1Compatible(tav: Tav): Boolean = isV1Compatible(tav.root, 0, tav.minZoom)
+
+    private fun isV1Compatible(node: TavNode?, level: Int, minZoom: Int): Boolean =
+        when (node) {
+            null,
+            is LeafNode -> true
+            is InternalNode ->
+                (node.present || level < minZoom) &&
+                    isV1Compatible(node.topLeft, level + 1, minZoom) &&
+                    isV1Compatible(node.topRight, level + 1, minZoom) &&
+                    isV1Compatible(node.bottomLeft, level + 1, minZoom) &&
+                    isV1Compatible(node.bottomRight, level + 1, minZoom)
+        }
 
     @JvmStatic
-    fun encode(tav: Tav): ByteArray {
+    fun encode(tav: Tav, version: Int): ByteArray {
+        require(version in 1..2) { "Unsupported TAV version: $version" }
         TavValidator.validate(tav)
+        require(version > 1 || isV1Compatible(tav)) { "The given TAV is not compatible with TAV1" }
         val writer = BitWriter()
-        writeHeader(writer, tav)
-        writeNode(writer, tav.root, 0, tav.minZoom)
+        writeHeader(writer, tav, version)
+        writeNode(writer, tav.root, 0, tav.minZoom, version)
         return writer.finish()
     }
 
-    private fun writeHeader(writer: BitWriter, tav: Tav) {
-        writeMagic(writer)
-        writeZoomBounds(writer, tav.minZoom, tav.maxZoom)
-        writeFlagsAndReserved(writer)
+    private fun writeHeader(writer: BitWriter, tav: Tav, version: Int) {
+        writeMagic(writer, version)
+        if (version == 1) {
+            writeZoomBounds(writer, tav.minZoom, tav.maxZoom)
+            writeFlagsAndReserved(writer)
+        }
         writeCrs(writer, tav.srid)
     }
 
-    private fun writeMagic(writer: BitWriter) {
-        for (byte in "TAV1".encodeToByteArray()) {
+    private fun writeMagic(writer: BitWriter, version: Int) {
+        for (byte in "TAV$version".encodeToByteArray()) {
             writer.write(byte.toInt(), 8)
         }
     }
@@ -52,6 +70,7 @@ object Tav1Encoder {
         node: TavNode?,
         level: Int,
         minZoom: Int,
+        version: Int,
     ) {
         when (node) {
             null -> writer.write(0, 2)
@@ -60,20 +79,21 @@ object Tav1Encoder {
                 writer.write(node.maxZoom, 5)
             }
             is InternalNode -> {
-                val compactDepth = uniformDepthBelowMinimum(node, level, minZoom)
+                val compactDepth =
+                    if (version == 1) uniformDepthBelowMinimum(node, level, minZoom) else null
                 if (compactDepth != null) {
                     writer.write(1, 2)
                     writer.write(compactDepth, 5)
                     return
                 }
-                require(node.present || level < minZoom) {
+                require(version == 2 || node.present || level < minZoom) {
                     "TAV1 cannot encode non-present internal nodes at or above minimum zoom; use Tav1Compatibility.convert"
                 }
-                writer.write(2, 2)
-                writeNode(writer, node.topLeft, level + 1, minZoom)
-                writeNode(writer, node.topRight, level + 1, minZoom)
-                writeNode(writer, node.bottomLeft, level + 1, minZoom)
-                writeNode(writer, node.bottomRight, level + 1, minZoom)
+                writer.write(if (version == 2 && !node.present) 3 else 2, 2)
+                writeNode(writer, node.topLeft, level + 1, minZoom, version)
+                writeNode(writer, node.topRight, level + 1, minZoom, version)
+                writeNode(writer, node.bottomLeft, level + 1, minZoom, version)
+                writeNode(writer, node.bottomRight, level + 1, minZoom, version)
             }
         }
     }

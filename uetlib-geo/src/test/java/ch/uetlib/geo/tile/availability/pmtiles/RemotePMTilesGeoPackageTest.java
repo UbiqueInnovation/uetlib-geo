@@ -3,8 +3,7 @@ package ch.uetlib.geo.tile.availability.pmtiles;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import ch.uetlib.geo.tile.availability.debug.TavDebugExporter;
-import ch.uetlib.geo.tile.availability.io.Tav1Decoder;
-import ch.uetlib.geo.tile.availability.io.Tav1Encoder;
+import ch.uetlib.geo.tile.availability.io.TavEncoder;
 import ch.uetlib.geo.tile.availability.utils.Tav1Compatibility;
 
 import org.apache.commons.io.FileUtils;
@@ -46,17 +45,24 @@ class RemotePMTilesGeoPackageTest {
         final var uri = URI.create("https://tile-storage-dev.openmobilemaps.io/v1/" + fileName);
         final var tav = new PmTilesTavBuilder(new PMTilesIndexUrlReader(uri), 3857).build();
 
-        final var tavBytes = Tav1Encoder.encode(Tav1Compatibility.convert(tav));
-        logger.debug("TAV for {}: {}", fileName, FileUtils.byteCountToDisplaySize(tavBytes.length));
+        logger.debug(
+                "TAV2 for {}: {}",
+                fileName,
+                FileUtils.byteCountToDisplaySize(TavEncoder.encode(tav, 2).length));
 
         final var directory = Path.of("target", "tav-gpkg-test");
         Files.createDirectories(directory);
         final var output = directory.resolve(fileName + ".gpkg").toAbsolutePath();
-        if (tav.getHasMissingInternal()) {
-            // TAV1 files can not encode missing internal nodes. Output additional debug file
-            // containing tiles declared by tav file
-            final var tavV1 = directory.resolve(fileName + "-tav-v1.gpkg").toAbsolutePath();
-            TavDebugExporter.export(Tav1Decoder.decode(tavBytes), tavV1);
+        TavDebugExporter.export(tav, output);
+
+        if (!TavEncoder.isV1Compatible(tav)) {
+            final var tavV1Path = directory.resolve(fileName + "-tav-v1.gpkg").toAbsolutePath();
+            final var tav1 = Tav1Compatibility.convert(tav);
+            TavDebugExporter.export(tav1, tavV1Path);
+            logger.debug(
+                    "TAV1 for {}: {}",
+                    fileName,
+                    FileUtils.byteCountToDisplaySize(TavEncoder.encode(tav1, 1).length));
         }
         assertTrue(Files.size(output) > 0);
         logger.debug("TAV GeoPackage for {}: {}", fileName, output);
