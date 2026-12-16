@@ -11,12 +11,14 @@ reserved (u8, zero), and CRS (nonzero i32 little-endian).
 The body is a depth-first bit stream, most-significant bit first, without field alignment; trailing bits in the final
 byte are ignored.
 
-| Code | Meaning                                                                                                                             |
-|------|-------------------------------------------------------------------------------------------------------------------------------------|
-| `00` | Tile and all descendants absent.                                                                                                    |
-| `01` | Tile and all descendants through inclusive depth `M` present; `M` is the next 5 bits and must satisfy node level ≤ `M` ≤ `maxZoom`. |
-| `10` | Tile present; four children follow in top-left, top-right, bottom-left, bottom-right order.                                         |
-| `11` | Reserved.                                                                                                                           |
+Tiles below `minZoom` are absent. A node below `minZoom` can still describe available descendants.
+
+| Code | Meaning |
+|------|---------|
+| `00` | Tile and all descendants absent. |
+| `01` | Tile and descendants are present at zooms from `max(node level, minZoom)` through `M`, inclusive. `M` is the next 5 bits and must satisfy node level ≤ `M` ≤ `maxZoom`. |
+| `10` | Tile present when its level is at least `minZoom`. Four children follow in top-left, top-right, bottom-left, bottom-right order. |
+| `11` | Reserved. |
 
 Reject invalid magic, nonzero flags or reserved byte, zero CRS, `minZoom > maxZoom`, `maxZoom > 30`, truncated fields,
 invalid node depths, and reserved node codes.
@@ -27,3 +29,7 @@ invalid node depths, and reserved node codes.
 maxZoom 5: root mixed, followed by depths 2 and 5, absent, then depth 2.
 Expected present: `0/0/0`, `2/3/3`, `5/31/7`. Expected absent: `5/0/0`,
 `1/0/1`, `2/0/2`.
+
+`54 41 56 31 01 02 00 00 11 0F 00 00 91 00` describes CRS 3857, `minZoom` 1, and
+`maxZoom` 2. The root is absent and its top-left child and all of that child's descendants
+through zoom 2 are present. The other root children are absent.

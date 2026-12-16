@@ -1,5 +1,6 @@
 package ch.uetlib.geo.tile.availability
 
+import ch.uetlib.geo.tile.availability.builder.ExplicitAvailabilityTavBuilder
 import ch.uetlib.geo.tile.availability.io.TavDecoder
 import ch.uetlib.geo.tile.availability.io.TavEncoder
 import ch.uetlib.geo.tile.availability.node.InternalNode
@@ -17,7 +18,7 @@ import kotlin.test.assertTrue
 class TavEncoderTest {
     @Test
     fun convertedTreeWithAbsentAncestorsCanBeEncodedAsV1() {
-        val builder = ch.uetlib.geo.tile.availability.builder.ExplicitAvailabilityTavBuilder(3857)
+        val builder = ExplicitAvailabilityTavBuilder(3857)
         builder.add(2, 0, 0)
         builder.add(4, 0, 0)
         val converted = Tav1Compatibility.convert(builder.build()) {}
@@ -59,7 +60,7 @@ class TavEncoderTest {
 
     @Test
     fun conversionPreservesMinimumZoomAndCompatibleTrees() {
-        val builder = ch.uetlib.geo.tile.availability.builder.ExplicitAvailabilityTavBuilder(3857)
+        val builder = ExplicitAvailabilityTavBuilder(3857)
         builder.add(1, 0, 0)
         builder.add(3, 4, 0)
         val original = builder.build()
@@ -83,7 +84,7 @@ class TavEncoderTest {
 
     @Test
     fun warnsWhenEncodingMissingAncestorAsPresent() {
-        val builder = ch.uetlib.geo.tile.availability.builder.ExplicitAvailabilityTavBuilder(3857)
+        val builder = ExplicitAvailabilityTavBuilder(3857)
         builder.add(0, 0, 0)
         builder.add(2, 0, 0)
         val tav = builder.build()
@@ -126,6 +127,20 @@ class TavEncoderTest {
     }
 
     @Test
+    fun compactsUniformTilesAddedIndividually() {
+        val builder = ExplicitAvailabilityTavBuilder(3857)
+        for (x in 0..3) {
+            for (y in 0..3) {
+                builder.add(2, x, y)
+            }
+        }
+        assertContentEquals(
+            byteArrayOf(0x54, 0x41, 0x56, 0x31, 2, 2, 0, 0, 0x11, 0x0f, 0, 0, 0x44),
+            TavEncoder.encode(builder.build(), 1),
+        )
+    }
+
+    @Test
     fun rejectsInvalidHeadersAndTrees() {
         assertFailsWith<IllegalArgumentException> { TavEncoder.encode(Tav(null, srid = 0), 1) }
         assertFailsWith<IllegalArgumentException> {
@@ -140,7 +155,7 @@ class TavEncoderTest {
 
     @Test
     fun storesMinimumZoomInHeader() {
-        val builder = ch.uetlib.geo.tile.availability.builder.ExplicitAvailabilityTavBuilder(3857)
+        val builder = ExplicitAvailabilityTavBuilder(3857)
         builder.add(8, 0, 0)
         builder.add(10, 0, 0)
         val encoded = TavEncoder.encode(Tav1Compatibility.convert(builder.build()), 1)

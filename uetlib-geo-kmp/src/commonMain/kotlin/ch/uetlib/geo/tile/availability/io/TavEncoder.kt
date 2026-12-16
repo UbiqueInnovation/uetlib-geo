@@ -105,14 +105,15 @@ object TavEncoder {
         if (node !is InternalNode || node.present || level >= minZoom) {
             return null
         }
-        if (
-            node.topLeft !== node.topRight ||
-                node.topLeft !== node.bottomLeft ||
-                node.topLeft !== node.bottomRight
-        ) {
-            return null
+        val first = node.topLeft
+        val childLevel = level + 1
+        val depth = uniformDepthBelowMinimum(first, childLevel, minZoom) ?: return null
+        for (child in arrayOf(node.topRight, node.bottomLeft, node.bottomRight)) {
+            if (child !== first && uniformDepthBelowMinimum(child, childLevel, minZoom) != depth) {
+                return null
+            }
         }
-        return uniformDepthBelowMinimum(node.topLeft, level + 1, minZoom)
+        return depth
     }
 
     private class BitWriter {
