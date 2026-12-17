@@ -1,9 +1,14 @@
 # CHANGELOG
 
+## 4.2.0
+
+- Fix jspecify nullability on `GenericFeature` and related classes. Sublacces can now decide nullability of feature
+  properties.
+
 ## 4.1.0
 
-- **Breaking:** Convert the six `ch.uetlib.geo.kml.models` classes and the five metadata models
-  (`Attribute`, `Layer`, `VectorLayer`, `MetadataJson`, `Tilestats`) in
+- **Breaking:** Convert the six `ch.uetlib.geo.kml.models` classes and the five metadata models (`Attribute`, `Layer`,
+  `VectorLayer`, `MetadataJson`, `Tilestats`) in
   `ch.uetlib.geo.mbtile.metadata.json` to records with package-level `@NullMarked` and explicit
   `@Nullable` optional components. Replace no-argument construction and setters with record
   constructors, and bean getters with component accessors (for example, `getName()` becomes `name()`).

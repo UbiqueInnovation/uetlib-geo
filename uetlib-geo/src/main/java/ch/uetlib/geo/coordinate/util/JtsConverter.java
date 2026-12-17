@@ -20,6 +20,7 @@ import org.geotools.geometry.jts.ReferencedEnvelope;
 import org.geotools.referencing.CRS;
 import org.geotools.referencing.operation.transform.PassThroughTransform;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.locationtech.jts.geom.*;
 import org.locationtech.jts.geom.Coordinate;
 
@@ -162,7 +163,8 @@ public class JtsConverter<C extends ch.uetlib.geo.coordinate.models.Coordinate> 
     }
 
     /** Transforms the given feature into the current spatial reference system. */
-    public <F extends GenericFeature<P, F>, P> F transform(final F feature) {
+    public <F extends GenericFeature<P, F>, P extends @Nullable Object> F transform(
+            final F feature) {
         final var geometry = feature.getGeometry();
         if (geometry == null) {
             return feature;
@@ -172,7 +174,10 @@ public class JtsConverter<C extends ch.uetlib.geo.coordinate.models.Coordinate> 
     }
 
     /** Transforms the given featureCollection into the current spatial reference system. */
-    public <T extends GenericFeatureCollection<F, P, T>, F extends GenericFeature<P, F>, P>
+    public <
+                    T extends GenericFeatureCollection<F, P, T>,
+                    F extends GenericFeature<P, F>,
+                    P extends @Nullable Object>
             T transform(final T featureCollection) {
         final var transformedFeatures =
                 featureCollection.getFeatures().stream().map(this::transform).toList();

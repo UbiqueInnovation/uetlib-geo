@@ -8,16 +8,17 @@ import org.jspecify.annotations.Nullable;
 import java.util.Map;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
-public class Feature extends GenericFeature<Map<String, Object>, Feature> {
+public class Feature extends GenericFeature<@Nullable Map<String, Object>, Feature> {
 
     @JsonIgnore
     @SuppressWarnings(
             "TypeParameterUnusedInFormals") // public API: callers rely on the inferred type
     public <V> @Nullable V getProperty(final String key) {
-        if (getProperties() == null) {
+        final var properties = getProperties();
+        if (properties == null) {
             return null;
         }
         //noinspection unchecked
-        return (V) getProperties().get(key);
+        return (V) properties.get(key);
     }
 }

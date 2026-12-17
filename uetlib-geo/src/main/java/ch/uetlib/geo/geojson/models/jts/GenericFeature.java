@@ -11,17 +11,21 @@ import org.locationtech.jts.geom.Geometry;
 /**
  * For an example on how to subclass this, check out the definition of {@link Feature}.
  *
- * @param <P> type of the {@link #properties}
+ * @param <P> type of the {@link #properties}; use a {@code @Nullable} type if a feature may have
+ *     none, as in {@link Feature}
  * @param <T> type of the subclass itself
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
-public class GenericFeature<P, T extends GenericFeature<P, T>> {
+public class GenericFeature<P extends @Nullable Object, T extends GenericFeature<P, T>> {
 
     @JsonInclude private @Nullable String id;
 
     @JsonInclude private String type = "Feature";
 
-    @JsonInclude private @Nullable P properties;
+    // set by the setter or Jackson; a subclass with a non-null P must always set it
+    @SuppressWarnings("NullAway.Init")
+    @JsonInclude
+    private P properties;
 
     @JsonInclude private @Nullable Geometry geometry;
 
@@ -35,7 +39,7 @@ public class GenericFeature<P, T extends GenericFeature<P, T>> {
         return (T) this;
     }
 
-    public @Nullable P getProperties() {
+    public P getProperties() {
         return properties;
     }
 

@@ -18,7 +18,9 @@ import java.util.List;
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class GenericFeatureCollection<
-        F extends GenericFeature<P, F>, P, T extends GenericFeatureCollection<F, P, T>> {
+        F extends GenericFeature<P, F>,
+        P extends @Nullable Object,
+        T extends GenericFeatureCollection<F, P, T>> {
 
     private static final String TYPE = "FeatureCollection";
 
