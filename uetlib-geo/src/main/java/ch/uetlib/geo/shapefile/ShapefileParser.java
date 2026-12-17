@@ -57,7 +57,6 @@ public class ShapefileParser implements InputCollectionLoaderService<SimpleFeatu
         this.includeEntry = requireNonNull(includeEntry);
     }
 
-    @NonNull
     @Override
     public DataAndInput<Collection<SimpleFeature>> loadData() throws IOException {
         final var files = downloadFiles();
@@ -66,7 +65,6 @@ public class ShapefileParser implements InputCollectionLoaderService<SimpleFeatu
         return new DataAndInput<>(features, files);
     }
 
-    @NonNull
     public Collection<SimpleFeature> parseFeatures() throws IOException {
         try (final var tmpFileManager = new TempFileManager()) {
             final var directory = tmpFileManager.createTempDir();

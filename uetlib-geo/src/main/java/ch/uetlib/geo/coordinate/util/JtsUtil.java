@@ -40,38 +40,32 @@ public final class JtsUtil {
 
     private JtsUtil() {}
 
-    @NonNull
     public static MultiPoint toJtsMultiPoint(@NonNull final Collection<Point> points) {
         return factoryFromGeometryCollection(points).createMultiPoint(points.toArray(Point[]::new));
     }
 
-    @NonNull
     public static MultiPoint toJtsMultiPoint(@NonNull final Stream<Point> points) {
         final var array = points.toArray(Point[]::new);
         return factoryFromGeometryCollection(array).createMultiPoint(array);
     }
 
-    @NonNull
     public static MultiLineString toJtsMultiLineString(
             @NonNull final Collection<LineString> lineStrings) {
         return factoryFromGeometryCollection(lineStrings)
                 .createMultiLineString(lineStrings.toArray(LineString[]::new));
     }
 
-    @NonNull
     public static MultiLineString toJtsMultiLineString(
             @NonNull final Stream<LineString> lineStrings) {
         final var array = lineStrings.toArray(LineString[]::new);
         return factoryFromGeometryCollection(array).createMultiLineString(array);
     }
 
-    @NonNull
     public static MultiPolygon toJtsMultiPolygon(@NonNull final Collection<Polygon> polygons) {
         return factoryFromGeometryCollection(polygons)
                 .createMultiPolygon(polygons.toArray(Polygon[]::new));
     }
 
-    @NonNull
     public static MultiPolygon toJtsMultiPolygon(@NonNull final Stream<Polygon> polygons) {
         final var array = polygons.toArray(Polygon[]::new);
         return factoryFromGeometryCollection(array).createMultiPolygon(array);
@@ -102,14 +96,12 @@ public final class JtsUtil {
         return factory.createGeometryCollection(array);
     }
 
-    @NonNull
     public static GeometryCollection toGeometryCollection(
             @NonNull final Collection<Geometry> geometries) {
         return factoryFromGeometryCollection(geometries)
                 .createGeometryCollection(geometries.toArray(Geometry[]::new));
     }
 
-    @NonNull
     public static GeometryCollection toGeometryCollection(
             @NonNull final Stream<Geometry> geometries) {
         final var array = geometries.toArray(Geometry[]::new);
@@ -163,7 +155,6 @@ public final class JtsUtil {
                 .mapToObj(i -> new LineSegment(coordinates[i], coordinates[i + 1]));
     }
 
-    @NonNull
     public static Coordinate midPoint(final @NonNull LineString lineString) {
         final var length = lineString.getLength();
         if (length <= 0) {
@@ -271,32 +262,26 @@ public final class JtsUtil {
      * @param geometry the Geometry object from which to extract the geometries
      * @return a stream of the individual geometries within the provided Geometry object
      */
-    @NonNull
     public static Stream<Geometry> getGeometriesAsStream(final Geometry geometry) {
         return IntStream.range(0, geometry.getNumGeometries()).mapToObj(geometry::getGeometryN);
     }
 
-    @NonNull
     public static Stream<Point> getPointsStream(final MultiPoint multiPoint) {
         return getGeometriesAsStream(multiPoint).map(Point.class::cast);
     }
 
-    @NonNull
     public static Stream<LineString> getLinesStream(final MultiLineString multiLineString) {
         return getGeometriesAsStream(multiLineString).map(LineString.class::cast);
     }
 
-    @NonNull
     public static Stream<Polygon> getPolygonsStream(final MultiPolygon multiPolygon) {
         return getGeometriesAsStream(multiPolygon).map(Polygon.class::cast);
     }
 
-    @NonNull
     public static Stream<LinearRing> getInteriorRingsStream(final Polygon polygon) {
         return IntStream.range(0, polygon.getNumInteriorRing()).mapToObj(polygon::getInteriorRingN);
     }
 
-    @NonNull
     public static Collection<Geometry> getGeometries(final Geometry geometry) {
         return getGeometriesAsStream(geometry).toList();
     }
@@ -313,7 +298,6 @@ public final class JtsUtil {
         return flatGeometriesStream(geometry).iterator();
     }
 
-    @NonNull
     public static Geometry tryToGetValidGeometry(@NonNull final Geometry geometry)
             throws UnfixableGeometryException {
         final var validator = new IsValidOp(geometry);

@@ -19,7 +19,7 @@ import org.geotools.geometry.jts.JTS;
 import org.geotools.geometry.jts.ReferencedEnvelope;
 import org.geotools.referencing.CRS;
 import org.geotools.referencing.operation.transform.PassThroughTransform;
-import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.locationtech.jts.geom.*;
 import org.locationtech.jts.geom.Coordinate;
 
@@ -76,22 +76,18 @@ public class JtsConverter<C extends ch.uetlib.geo.coordinate.models.Coordinate> 
         return forClass((Class<C>) instance.getClass());
     }
 
-    @NonNull
     public Coordinate toJts(final C coordinate) {
         return coordinateSystem.toJts(coordinate);
     }
 
-    @NonNull
     public C toBackendLib(final Coordinate coordinate) {
         return coordinateSystem.fromJts(coordinate);
     }
 
-    @NonNull
     public C toBackendLib(final Point point) {
         return toBackendLib(point.getCoordinate());
     }
 
-    @NonNull
     public BoundingBox<C> toBackendLib(final ReferencedEnvelope envelope) {
         if (!Objects.equals(coordinateSystem.crs(), envelope.getCoordinateReferenceSystem())) {
             throw new IllegalArgumentException("Coordinate system mismatch.");
@@ -101,27 +97,22 @@ public class JtsConverter<C extends ch.uetlib.geo.coordinate.models.Coordinate> 
                 toBackendLib(JtsUtil.maxCoordinate(envelope)));
     }
 
-    @NonNull
     public Point toJtsPoint(final C coordinate) {
         return coordinateSystem.geometryFactory().createPoint(toJts(coordinate));
     }
 
-    @NonNull
     public LineString toJtsLineString(final Collection<C> coordinates) {
         return coordinateSystem.geometryFactory().createLineString(toJts(coordinates));
     }
 
-    @NonNull
     public Coordinate[] toJts(final Collection<C> coordinates) {
         return coordinates.stream().map(this::toJts).toArray(Coordinate[]::new);
     }
 
-    @NonNull
     public Polygon toJtsPolygon(final Collection<C> exteriorRing) {
         return toJtsPolygon(exteriorRing, Set.of());
     }
 
-    @NonNull
     public Polygon toJtsPolygon(
             final Collection<C> exteriorRing, final Collection<List<C>> interiorRings) {
         return coordinateSystem
@@ -129,12 +120,10 @@ public class JtsConverter<C extends ch.uetlib.geo.coordinate.models.Coordinate> 
                 .createPolygon(toJtsLinearRing(exteriorRing), toJtsLinearRings(interiorRings));
     }
 
-    @NonNull
     public LinearRing toJtsLinearRing(final Collection<C> coordinates) {
         return coordinateSystem.geometryFactory().createLinearRing(toJts(coordinates));
     }
 
-    @NonNull
     public LinearRing[] toJtsLinearRings(final Collection<List<C>> coordinates) {
         return coordinates.stream().map(this::toJtsLinearRing).toArray(LinearRing[]::new);
     }
@@ -162,7 +151,8 @@ public class JtsConverter<C extends ch.uetlib.geo.coordinate.models.Coordinate> 
     }
 
     /** Transforms the given feature into the current spatial reference system. */
-    public <F extends GenericFeature<P, F>, P> F transform(final F feature) {
+    public <F extends GenericFeature<P, F>, P extends @Nullable Object> F transform(
+            final F feature) {
         final var geometry = feature.getGeometry();
         if (geometry == null) {
             return feature;
@@ -172,7 +162,10 @@ public class JtsConverter<C extends ch.uetlib.geo.coordinate.models.Coordinate> 
     }
 
     /** Transforms the given featureCollection into the current spatial reference system. */
-    public <T extends GenericFeatureCollection<F, P, T>, F extends GenericFeature<P, F>, P>
+    public <
+                    T extends GenericFeatureCollection<F, P, T>,
+                    F extends GenericFeature<P, F>,
+                    P extends @Nullable Object>
             T transform(final T featureCollection) {
         final var transformedFeatures =
                 featureCollection.getFeatures().stream().map(this::transform).toList();
