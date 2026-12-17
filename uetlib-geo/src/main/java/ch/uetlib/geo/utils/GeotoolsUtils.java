@@ -9,7 +9,6 @@ import org.geotools.api.data.SimpleFeatureReader;
 import org.geotools.api.feature.Property;
 import org.geotools.api.feature.simple.SimpleFeature;
 import org.geotools.data.simple.SimpleFeatureIterator;
-import org.jspecify.annotations.NonNull;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -33,7 +32,6 @@ public final class GeotoolsUtils {
      * <p>Prefer {@link #withReader(SimpleFeatureReader, ThrowingFunction)} if you want lifecycle
      * handling in one place.
      */
-    @NonNull
     public static Stream<SimpleFeature> stream(final SimpleFeatureReader featureReader) {
         return OptionalUtils.generateAsLongAsPresent(nextOptional(featureReader).uncheck())
                 .onClose(() -> closeUnchecked(featureReader));
@@ -48,14 +46,12 @@ public final class GeotoolsUtils {
      * <p>Prefer {@link #withIterator(SimpleFeatureIterator, Function)} if you want lifecycle
      * handling in one place.
      */
-    @NonNull
     public static Stream<SimpleFeature> stream(final SimpleFeatureIterator featureIterator) {
         return OptionalUtils.generateAsLongAsPresent(nextOptional(featureIterator))
                 .onClose(featureIterator::close);
     }
 
     /** Executes a stream pipeline and always closes the reader and stream afterwards. */
-    @NonNull
     public static <T> T withReader(
             final SimpleFeatureReader featureReader,
             final ThrowingFunction<Stream<SimpleFeature>, T, IOException> consumer)
@@ -66,7 +62,6 @@ public final class GeotoolsUtils {
     }
 
     /** Executes a stream pipeline and always closes the iterator and stream afterwards. */
-    @NonNull
     public static <T> T withIterator(
             final SimpleFeatureIterator featureIterator,
             final Function<Stream<SimpleFeature>, T> consumer) {
@@ -75,19 +70,16 @@ public final class GeotoolsUtils {
         }
     }
 
-    @NonNull
     public static ThrowingSupplier<Optional<SimpleFeature>, IOException> nextOptional(
             final SimpleFeatureReader reader) {
         return () -> reader.hasNext() ? Optional.of(reader.next()) : Optional.empty();
     }
 
-    @NonNull
     public static Supplier<Optional<SimpleFeature>> nextOptional(
             final SimpleFeatureIterator iterator) {
         return () -> iterator.hasNext() ? Optional.of(iterator.next()) : Optional.empty();
     }
 
-    @NonNull
     public static Map<String, Object> getProperties(final SimpleFeature feature) {
         return feature.getProperties().stream()
                 .filter(f -> f.getValue() != null)

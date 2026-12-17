@@ -6,8 +6,6 @@ import ch.uetlib.geo.coordinate.models.WGS84Coordinate;
 import ch.uetlib.geo.tile.common.models.TileLevelsDefinition;
 import ch.uetlib.geo.tile.common.models.ZoomLevel;
 
-import org.jspecify.annotations.NonNull;
-
 import java.util.stream.IntStream;
 
 public class Wgs84TileDefinitions {
@@ -24,7 +22,6 @@ public class Wgs84TileDefinitions {
         return new TileLevelsDefinition(origin, zoomLevels);
     }
 
-    @NonNull
     private static ZoomLevel zoomLevel(final int level) {
         final var numTiles = (int) Math.pow(2, level);
         final var tileWidth = WGS84.bounds().getWidth() / numTiles;
