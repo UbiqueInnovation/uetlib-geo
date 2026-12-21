@@ -49,10 +49,11 @@ public class KmlParser {
     private KmlParser() {}
 
     public static KmlDocument parse(final String path) throws IOException {
-        return parse(new FileInputStream(path));
+        try (final var inputStream = new FileInputStream(path)) {
+            return parse(inputStream);
+        }
     }
 
-    @SuppressWarnings("java:S2755")
     public static KmlDocument parse(final InputStream inputStream) throws IOException {
 
         final List<Placemark> placemarks = new ArrayList<>();
@@ -60,39 +61,44 @@ public class KmlParser {
         final Map<String, StyleMap> styleMaps = new HashMap<>();
 
         final var inputFactory = XMLInputFactory.newInstance();
+        inputFactory.setProperty(XMLInputFactory.SUPPORT_DTD, false);
+        inputFactory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
         try {
             final var reader = inputFactory.createXMLStreamReader(inputStream, "UTF-8");
-
-            logger.info("Parsing KML");
-            while (reader.hasNext()) {
-                reader.next();
-                final var type = reader.getEventType();
-                if (type == XMLStreamConstants.START_ELEMENT) {
-                    final var elementName = reader.getLocalName();
-                    switch (elementName) {
-                        case "Placemark" -> {
-                            final var placemark = parsePlacemark(reader);
-                            placemarks.add(placemark);
-                        }
-                        case "Style" -> {
-                            final var styleId = reader.getAttributeValue(0);
-                            final var style = parseStyle(reader);
-                            styles.put(styleId, style);
-                        }
-                        case "StyleMap" -> {
-                            final var id = reader.getAttributeValue(0);
-                            final var styleMap = parseStyleMap(reader);
-                            styleMaps.put(id, styleMap);
-                        }
-                        default -> {
-                            /* NO-OP */
+            try {
+                logger.info("Parsing KML");
+                while (reader.hasNext()) {
+                    reader.next();
+                    final var type = reader.getEventType();
+                    if (type == XMLStreamConstants.START_ELEMENT) {
+                        final var elementName = reader.getLocalName();
+                        switch (elementName) {
+                            case "Placemark" -> {
+                                final var placemark = parsePlacemark(reader);
+                                placemarks.add(placemark);
+                            }
+                            case "Style" -> {
+                                final var styleId = reader.getAttributeValue(0);
+                                final var style = parseStyle(reader);
+                                styles.put(styleId, style);
+                            }
+                            case "StyleMap" -> {
+                                final var id = reader.getAttributeValue(0);
+                                final var styleMap = parseStyleMap(reader);
+                                styleMaps.put(id, styleMap);
+                            }
+                            default -> {
+                                /* NO-OP */
+                            }
                         }
                     }
                 }
-            }
 
-            logger.info("Parsing KML finished");
-            return new KmlDocument(placemarks, styleMaps, styles);
+                logger.info("Parsing KML finished");
+                return new KmlDocument(placemarks, styleMaps, styles);
+            } finally {
+                reader.close();
+            }
         } catch (final XMLStreamException e) {
             throw new IOException(e);
         }

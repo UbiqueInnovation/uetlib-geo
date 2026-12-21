@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## Unreleased
+
+- Harden `KmlParser` against XXE by disabling DTDs and external entities on `XMLInputFactory`, and close the file input stream and `XMLStreamReader` after parsing.
+
 ## 4.1.0
 
 - **Breaking:** Convert the six `ch.uetlib.geo.kml.models` classes and the five metadata models

@@ -5,12 +5,15 @@ import static org.junit.jupiter.api.Assertions.*;
 import static java.util.Objects.requireNonNull;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.zip.GZIPInputStream;
 
 class KmlParserTest {
@@ -81,5 +84,56 @@ class KmlParserTest {
         assertNull(style.labelStyle());
         assertEquals(
                 "main", requireNonNull(document.styleMaps().get("mapped")).map().get("normal"));
+    }
+
+    @Test
+    void rejectsExternalEntityExpansion(@TempDir final Path tempDir) throws IOException {
+        final var secretFile = tempDir.resolve("secret.txt");
+        Files.writeString(secretFile, "SENSITIVE_CONTENT", StandardCharsets.UTF_8);
+        final var xxeKml =
+                """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <!DOCTYPE kml [
+                  <!ENTITY xxe SYSTEM "%s">
+                ]>
+                <kml><Document>
+                  <Placemark>
+                    <name>&xxe;</name>
+                    <Point><coordinates>8,47</coordinates></Point>
+                  </Placemark>
+                </Document></kml>
+                """
+                        .formatted(secretFile.toUri());
+
+        assertThrows(
+                IOException.class,
+                () ->
+                        KmlParser.parse(
+                                new ByteArrayInputStream(xxeKml.getBytes(StandardCharsets.UTF_8))));
+    }
+
+    @Test
+    void rejectsInternalEntityExpansion() {
+        final var entityExpansionKml =
+                """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <!DOCTYPE kml [
+                  <!ENTITY a "lol">
+                  <!ENTITY b "&a;&a;&a;&a;">
+                ]>
+                <kml><Document>
+                  <Placemark>
+                    <name>&b;</name>
+                    <Point><coordinates>8,47</coordinates></Point>
+                  </Placemark>
+                </Document></kml>
+                """;
+
+        assertThrows(
+                IOException.class,
+                () ->
+                        KmlParser.parse(
+                                new ByteArrayInputStream(
+                                        entityExpansionKml.getBytes(StandardCharsets.UTF_8))));
     }
 }
