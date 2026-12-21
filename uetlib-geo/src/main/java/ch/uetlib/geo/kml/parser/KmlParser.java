@@ -63,44 +63,49 @@ public class KmlParser {
         final var inputFactory = XMLInputFactory.newInstance();
         inputFactory.setProperty(XMLInputFactory.SUPPORT_DTD, false);
         inputFactory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
-        try {
-            final var reader = inputFactory.createXMLStreamReader(inputStream, "UTF-8");
-            try {
-                logger.info("Parsing KML");
-                while (reader.hasNext()) {
-                    reader.next();
-                    final var type = reader.getEventType();
-                    if (type == XMLStreamConstants.START_ELEMENT) {
-                        final var elementName = reader.getLocalName();
-                        switch (elementName) {
-                            case "Placemark" -> {
-                                final var placemark = parsePlacemark(reader);
-                                placemarks.add(placemark);
-                            }
-                            case "Style" -> {
-                                final var styleId = reader.getAttributeValue(0);
-                                final var style = parseStyle(reader);
-                                styles.put(styleId, style);
-                            }
-                            case "StyleMap" -> {
-                                final var id = reader.getAttributeValue(0);
-                                final var styleMap = parseStyleMap(reader);
-                                styleMaps.put(id, styleMap);
-                            }
-                            default -> {
-                                /* NO-OP */
-                            }
+        try (final var closeableReader =
+                new CloseableReader(inputFactory.createXMLStreamReader(inputStream, "UTF-8"))) {
+            final var reader = closeableReader.reader();
+            logger.info("Parsing KML");
+            while (reader.hasNext()) {
+                reader.next();
+                final var type = reader.getEventType();
+                if (type == XMLStreamConstants.START_ELEMENT) {
+                    final var elementName = reader.getLocalName();
+                    switch (elementName) {
+                        case "Placemark" -> {
+                            final var placemark = parsePlacemark(reader);
+                            placemarks.add(placemark);
+                        }
+                        case "Style" -> {
+                            final var styleId = reader.getAttributeValue(0);
+                            final var style = parseStyle(reader);
+                            styles.put(styleId, style);
+                        }
+                        case "StyleMap" -> {
+                            final var id = reader.getAttributeValue(0);
+                            final var styleMap = parseStyleMap(reader);
+                            styleMaps.put(id, styleMap);
+                        }
+                        default -> {
+                            /* NO-OP */
                         }
                     }
                 }
-
-                logger.info("Parsing KML finished");
-                return new KmlDocument(placemarks, styleMaps, styles);
-            } finally {
-                reader.close();
             }
+
+            logger.info("Parsing KML finished");
+            return new KmlDocument(placemarks, styleMaps, styles);
         } catch (final XMLStreamException e) {
             throw new IOException(e);
+        }
+    }
+
+    /** Makes the reader usable in try-with-resources, keeping close failures suppressed. */
+    private record CloseableReader(XMLStreamReader reader) implements AutoCloseable {
+        @Override
+        public void close() throws XMLStreamException {
+            reader.close();
         }
     }
 
