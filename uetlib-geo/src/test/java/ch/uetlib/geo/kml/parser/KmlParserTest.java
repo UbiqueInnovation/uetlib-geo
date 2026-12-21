@@ -191,6 +191,27 @@ class KmlParserTest {
         assertThrows(IOException.class, () -> parse(entityExpansionKml));
     }
 
+    @Test
+    void parsesFromFilePath(@TempDir final Path tempDir) throws IOException {
+        final var kmlFile = tempDir.resolve("sample.kml");
+        Files.writeString(
+                kmlFile,
+                """
+                <kml><Document>
+                  <Placemark>
+                    <name>FromFile</name>
+                    <Point><coordinates>8,47</coordinates></Point>
+                  </Placemark>
+                </Document></kml>
+                """,
+                StandardCharsets.UTF_8);
+
+        final var document = KmlParser.parse(kmlFile.toString());
+
+        assertEquals(1, document.placemarks().size());
+        assertEquals("FromFile", document.placemarks().iterator().next().name());
+    }
+
     private static KmlDocument parse(final String kml) throws IOException {
         return KmlParser.parse(new ByteArrayInputStream(kml.getBytes(StandardCharsets.UTF_8)));
     }
