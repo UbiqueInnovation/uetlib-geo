@@ -4,13 +4,24 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import static java.util.Objects.requireNonNull;
 
+import ch.uetlib.geo.kml.models.KmlDocument;
+
+import com.sun.net.httpserver.HttpServer;
+
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.zip.GZIPInputStream;
 
 class KmlParserTest {
@@ -81,5 +92,141 @@ class KmlParserTest {
         assertNull(style.labelStyle());
         assertEquals(
                 "main", requireNonNull(document.styleMaps().get("mapped")).map().get("normal"));
+    }
+
+    @Test
+    void rejectsExternalEntityExpansion(@TempDir final Path tempDir) throws IOException {
+        final var secretFile = tempDir.resolve("secret.txt");
+        Files.writeString(secretFile, "SENSITIVE_CONTENT", StandardCharsets.UTF_8);
+        final var xxeKml =
+                """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <!DOCTYPE kml [
+                  <!ENTITY xxe SYSTEM "%s">
+                ]>
+                <kml><Document>
+                  <Placemark>
+                    <name>&xxe;</name>
+                    <Point><coordinates>8,47</coordinates></Point>
+                  </Placemark>
+                </Document></kml>
+                """
+                        .formatted(secretFile.toUri());
+
+        final var exception = assertThrows(IOException.class, () -> parse(xxeKml));
+        final var stackTrace = new StringWriter();
+        exception.printStackTrace(new PrintWriter(stackTrace));
+        assertFalse(stackTrace.toString().contains("SENSITIVE_CONTENT"));
+    }
+
+    @Test
+    void doesNotFetchExternalEntity() throws IOException {
+        final var requests = new AtomicInteger();
+        final var server = startCountingServer(requests);
+        try {
+            final var xxeKml =
+                    """
+                    <?xml version="1.0" encoding="UTF-8"?>
+                    <!DOCTYPE kml [
+                      <!ENTITY xxe SYSTEM "http://127.0.0.1:%d/xxe">
+                    ]>
+                    <kml><Document>
+                      <Placemark>
+                        <name>&xxe;</name>
+                        <Point><coordinates>8,47</coordinates></Point>
+                      </Placemark>
+                    </Document></kml>
+                    """
+                            .formatted(server.getAddress().getPort());
+
+            assertThrows(IOException.class, () -> parse(xxeKml));
+            assertEquals(0, requests.get());
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void doesNotFetchExternalDtd() throws IOException {
+        final var requests = new AtomicInteger();
+        final var server = startCountingServer(requests);
+        try {
+            final var externalDtdKml =
+                    """
+                    <?xml version="1.0" encoding="UTF-8"?>
+                    <!DOCTYPE kml SYSTEM "http://127.0.0.1:%d/external.dtd">
+                    <kml><Document>
+                      <Placemark>
+                        <name>Test</name>
+                        <Point><coordinates>8,47</coordinates></Point>
+                      </Placemark>
+                    </Document></kml>
+                    """
+                            .formatted(server.getAddress().getPort());
+
+            assertDoesNotThrow(() -> parse(externalDtdKml));
+            assertEquals(0, requests.get());
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void rejectsInternalEntityExpansion() {
+        final var entityExpansionKml =
+                """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <!DOCTYPE kml [
+                  <!ENTITY a "lol">
+                  <!ENTITY b "&a;&a;&a;&a;">
+                ]>
+                <kml><Document>
+                  <Placemark>
+                    <name>&b;</name>
+                    <Point><coordinates>8,47</coordinates></Point>
+                  </Placemark>
+                </Document></kml>
+                """;
+
+        assertThrows(IOException.class, () -> parse(entityExpansionKml));
+    }
+
+    @Test
+    void parsesFromFilePath(@TempDir final Path tempDir) throws IOException {
+        final var kmlFile = tempDir.resolve("sample.kml");
+        Files.writeString(
+                kmlFile,
+                """
+                <kml><Document>
+                  <Placemark>
+                    <name>FromFile</name>
+                    <Point><coordinates>8,47</coordinates></Point>
+                  </Placemark>
+                </Document></kml>
+                """,
+                StandardCharsets.UTF_8);
+
+        final var document = KmlParser.parse(kmlFile.toString());
+
+        assertEquals(1, document.placemarks().size());
+        assertEquals("FromFile", document.placemarks().iterator().next().name());
+    }
+
+    private static KmlDocument parse(final String kml) throws IOException {
+        return KmlParser.parse(new ByteArrayInputStream(kml.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    /** Starts a loopback server that counts every request it receives. */
+    private static HttpServer startCountingServer(final AtomicInteger requests) throws IOException {
+        final var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext(
+                "/",
+                exchange -> {
+                    requests.incrementAndGet();
+                    exchange.sendResponseHeaders(404, -1);
+                    exchange.close();
+                });
+        server.start();
+        return server;
     }
 }

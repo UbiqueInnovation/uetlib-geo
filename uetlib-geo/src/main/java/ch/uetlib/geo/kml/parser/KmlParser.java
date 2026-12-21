@@ -49,10 +49,11 @@ public class KmlParser {
     private KmlParser() {}
 
     public static KmlDocument parse(final String path) throws IOException {
-        return parse(new FileInputStream(path));
+        try (final var inputStream = new FileInputStream(path)) {
+            return parse(inputStream);
+        }
     }
 
-    @SuppressWarnings("java:S2755")
     public static KmlDocument parse(final InputStream inputStream) throws IOException {
 
         final List<Placemark> placemarks = new ArrayList<>();
@@ -60,9 +61,11 @@ public class KmlParser {
         final Map<String, StyleMap> styleMaps = new HashMap<>();
 
         final var inputFactory = XMLInputFactory.newInstance();
-        try {
-            final var reader = inputFactory.createXMLStreamReader(inputStream, "UTF-8");
-
+        inputFactory.setProperty(XMLInputFactory.SUPPORT_DTD, false);
+        inputFactory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
+        try (final var closeableReader =
+                new CloseableReader(inputFactory.createXMLStreamReader(inputStream, "UTF-8"))) {
+            final var reader = closeableReader.reader();
             logger.info("Parsing KML");
             while (reader.hasNext()) {
                 reader.next();
@@ -95,6 +98,14 @@ public class KmlParser {
             return new KmlDocument(placemarks, styleMaps, styles);
         } catch (final XMLStreamException e) {
             throw new IOException(e);
+        }
+    }
+
+    /** Makes the reader usable in try-with-resources, keeping close failures suppressed. */
+    private record CloseableReader(XMLStreamReader reader) implements AutoCloseable {
+        @Override
+        public void close() throws XMLStreamException {
+            reader.close();
         }
     }
 
