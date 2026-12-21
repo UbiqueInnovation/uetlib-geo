@@ -21,6 +21,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.*;
+import java.util.stream.Stream;
 
 public class LinesToGraphUtil<T> {
 
@@ -78,53 +79,72 @@ public class LinesToGraphUtil<T> {
 
     private void findIntersections() {
         logger.info("Finding intersecting edges.");
-        final var spatialIndex = new TypedStrTree<>(graph.getDirectedEdges(), this::envelope);
+        final var edges = graph.getDirectedEdges().stream().toList();
+        final var spatialIndex = new TypedStrTree<>(edges, this::envelope);
 
-        final var progressLogger = new ProgressLogger(graph.getDirectedEdges().size());
-
-        for (final var edge : graph.getDirectedEdges().stream().toList()) {
-
+        final var progressLogger = new ProgressLogger(edges.size());
+        for (final var edge : edges) {
             final var queryEnvelope = envelope(edge);
             queryEnvelope.expandBy(config.snapTolerance());
 
-            final var intersectionMaybe =
+            final var coordinates =
                     spatialIndex.query(queryEnvelope).stream()
-                            .map(e -> findIntersection(edge, e))
-                            .flatMap(Optional::stream)
-                            .findAny();
-
-            intersectionMaybe.ifPresent(coordinate -> splitEdge(edge, coordinate));
+                            .flatMap(other -> findIntersections(edge, other).stream())
+                            .toList();
+            if (!coordinates.isEmpty()) {
+                splitEdge(edge, coordinates);
+            }
             progressLogger.step();
         }
     }
 
     private void splitEdge(
-            final Edge<RoutingVertex, RoutingCompleteEdge> edge, final Coordinate coordinate) {
-        final var intersectionVertex = getOrCreateVertex(coordinate, isHighway(edge));
+            final Edge<RoutingVertex, RoutingCompleteEdge> edge,
+            final List<Coordinate> coordinates) {
+        final var segment = toSegment(edge);
+        final var highway = isHighway(edge);
+        final var properties = edge.getProperties();
 
-        logger.debug("Splitting edge {} at coordinate {}", edge, coordinate);
-
+        logger.debug("Splitting edge {} at coordinates {}", edge, coordinates);
         graph.removeEdge(edge);
 
-        final var edgeProperties = edge.getProperties();
-        final var weight = edgeProperties.weight();
-        final var t = (float) toSegment(edge).projectionFactor(coordinate);
+        final var vertices =
+                new ArrayList<Map.Entry<Double, Vertex<RoutingVertex, RoutingCompleteEdge>>>();
+        vertices.add(Map.entry(0.0, edge.getFrom()));
+        for (final var coordinate : coordinates) {
+            final var vertex = getOrCreateVertex(coordinate, highway);
+            final var t = segment.projectionFactor(vertex.getProperties().coordinate());
+            vertices.add(Map.entry(Math.clamp(t, 0.0, 1.0), vertex));
+        }
+        vertices.add(Map.entry(1.0, edge.getTo()));
+        vertices.sort(Map.Entry.comparingByKey());
 
-        upsertEdge(edge.getFrom(), intersectionVertex, edgeProperties.withWeight(t * weight));
-        upsertEdge(intersectionVertex, edge.getTo(), edgeProperties.withWeight((1 - t) * weight));
+        var previous = vertices.getFirst();
+        for (final var next : vertices.subList(1, vertices.size())) {
+            if (next.getValue().equals(previous.getValue())) {
+                continue;
+            }
+            final var share = (float) (next.getKey() - previous.getKey());
+            upsertEdge(
+                    previous.getValue(),
+                    next.getValue(),
+                    properties.withWeight(share * properties.weight()));
+            previous = next;
+        }
     }
 
-    private Optional<Coordinate> findIntersection(
+    private List<Coordinate> findIntersections(
             final Edge<RoutingVertex, RoutingCompleteEdge> a,
             final Edge<RoutingVertex, RoutingCompleteEdge> b) {
         if (a.hasCommonVertex(b)) {
-            return Optional.empty();
+            return List.of();
         }
 
         final var intersection = intersection(a, b);
         if (intersection == null) {
-            return findIntersectionNearVertex(a, b.getU())
-                    .or(() -> findIntersectionNearVertex(a, b.getV()));
+            return Stream.of(b.getU(), b.getV())
+                    .flatMap(vertex -> findIntersectionNearVertex(a, vertex).stream())
+                    .toList();
         }
 
         final var aSegment = toSegment(a);
@@ -134,10 +154,10 @@ public class LinesToGraphUtil<T> {
         final var zB = InterpolationUtils.zInterpolate(intersection, bSegment);
 
         if (elevationDifferenceOutsideSnapTolerance(zA, zB)) {
-            return Optional.empty();
+            return List.of();
         }
 
-        return Optional.of(intersection);
+        return List.of(intersection);
     }
 
     private boolean elevationDifferenceOutsideSnapTolerance(final double a, final double b) {

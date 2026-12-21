@@ -3,6 +3,7 @@ package ch.uetlib.geo.graph.routing.utils;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import ch.uetlib.geo.graph.algorithms.ConnectedComponents;
+import ch.uetlib.geo.graph.models.Graph;
 import ch.uetlib.geo.graph.routing.models.LineWithInfo;
 import ch.uetlib.geo.graph.routing.models.RoutingCompleteEdge;
 import ch.uetlib.geo.utils.TestGeoJsonUtil;
@@ -15,6 +16,7 @@ import org.locationtech.jts.geom.LineString;
 import org.locationtech.jts.io.ParseException;
 import org.locationtech.jts.io.WKTReader;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -232,11 +234,52 @@ class LinesToRoutingGraphUtilTest {
                 .map(e -> e.toString() + ": " + e.getProperties())
                 .forEach(System.out::println);
 
-        assertEquals(2, graphs.routingGraph().getVertices().size());
-        assertEquals(2, graphs.routingGraph().getDirectedEdges().size());
+        assertEquals(3, graphs.routingGraph().getVertices().size());
+        assertEquals(4, graphs.routingGraph().getDirectedEdges().size());
+        assertBothWays(completeGraph);
+    }
 
+    @Test
+    void testEdgeCrossedByManyLines() throws ParseException {
+        final var wktReader = new WKTReader();
+        final var lines = new ArrayList<LineString>();
+        lines.add((LineString) wktReader.read("LINESTRING (0 0, 100 0)"));
+        for (final var x : List.of(20, 40, 60, 80)) {
+            lines.add((LineString) wktReader.read("LINESTRING (%d -10, %d 10)".formatted(x, x)));
+        }
+        lines.forEach(line -> line.setUserData("line"));
+
+        final var completeGraph = LinesToRoutingGraphUtil.buildGraph(lines, config).completeGraph();
+
+        // 4 crossings (x = 20 ... 80) on the long line, each a junction of 4 edges
+        final var crossings =
+                completeGraph.getVertices().stream()
+                        .filter(v -> v.getProperties().coordinate().y == 0)
+                        .filter(v -> v.getProperties().coordinate().x % 100 != 0)
+                        .toList();
+        assertEquals(4, crossings.size());
+        Assertions.assertTrue(crossings.stream().allMatch(v -> v.degree() == 4));
+        // long line in 5 pieces, the others in 2 each, both ways
+        assertEquals(2 * (5 + 4 * 2), completeGraph.getDirectedEdges().size());
+        assertBothWays(completeGraph);
+        // the long line keeps its length: its pieces add up to 100
+        final var longLineWeight =
+                completeGraph.getDirectedEdges().stream()
+                        .filter(e -> e.getFrom().getProperties().coordinate().y == 0)
+                        .filter(e -> e.getTo().getProperties().coordinate().y == 0)
+                        .filter(e ->
+                                e.getFrom().getProperties().coordinate().x
+                                        < e.getTo().getProperties().coordinate().x)
+                        .mapToDouble(e -> e.getProperties().weight())
+                        .sum();
+        assertEquals(100, longLineWeight, 1e-3);
+    }
+
+    private static <V, E> void assertBothWays(final Graph<V, E> graph) {
         Assertions.assertTrue(
-                graphs.routingGraph().getVertices().stream().allMatch(v -> v.degree() != 2));
+                graph.getDirectedEdges().stream()
+                        .allMatch(e -> graph.getEdge(e.getTo(), e.getFrom()).isPresent()),
+                "every edge has its reverse edge");
     }
 
     @Test
