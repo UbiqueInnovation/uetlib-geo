@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## Unreleased
+
+- Declare `jakarta.persistence-api` in `uetlib-geo-db`
+
 ## 4.1.0
 
 - **Breaking:** Convert the six `ch.uetlib.geo.kml.models` classes and the five metadata models

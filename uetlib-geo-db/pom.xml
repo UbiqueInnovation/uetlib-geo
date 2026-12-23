@@ -36,6 +36,13 @@
             <groupId>ch.uetlib</groupId>
             <artifactId>uetlib-db</artifactId>
         </dependency>
+
+        <!-- only for LV95CoordinateEmbeddable -->
+        <dependency>
+            <groupId>jakarta.persistence</groupId>
+            <artifactId>jakarta.persistence-api</artifactId>
+            <optional>true</optional>
+        </dependency>
     </dependencies>
 
     <dependencyManagement>
